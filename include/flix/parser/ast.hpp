@@ -12,9 +12,17 @@ namespace flix
         Exit
     };
 
+    enum class OperandType
+    {
+        String,
+        Identifier,
+        Integer
+    };
+
     struct Instruction
     {
         InstructionType type;
+        OperandType operandType;
         std::string argument;
         int line;
     };
