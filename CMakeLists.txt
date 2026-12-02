@@ -19,6 +19,7 @@ add_library(flix_core STATIC
     src/lexer/lexer.cpp
     src/parser/parser.cpp
     src/interpreter/interpreter.cpp
+    src/compiler/code_generator.cpp
 )
 
 target_include_directories(flix_core
@@ -45,6 +46,20 @@ add_executable(flixc
 )
 
 target_link_libraries(flixc PRIVATE flix_core)
+
+target_compile_definitions(flixc PRIVATE
+    "FLIX_HOST_CXX_COMPILER=\"${CMAKE_CXX_COMPILER}\""
+)
+
+if(MSVC)
+    target_compile_definitions(flixc PRIVATE
+        FLIX_HOST_COMPILER_MSVC=1
+    )
+else()
+    target_compile_definitions(flixc PRIVATE
+        FLIX_HOST_COMPILER_MSVC=0
+    )
+endif()
 
 # --------------------------------------------------
 # Compiler Warnings
