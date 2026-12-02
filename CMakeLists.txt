@@ -86,6 +86,17 @@ if(BUILD_TESTING)
         NAME flix_lexer_tests
         COMMAND flix_lexer_tests
     )
+
+    add_executable(flix_parser_tests
+        tests/parser_tests.cpp
+    )
+
+    target_link_libraries(flix_parser_tests PRIVATE flix_core)
+
+    add_test(
+        NAME flix_parser_tests
+        COMMAND flix_parser_tests
+    )
 endif()
 
 # --------------------------------------------------
