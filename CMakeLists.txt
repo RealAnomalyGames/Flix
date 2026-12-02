@@ -202,6 +202,17 @@ if(BUILD_TESTING)
         "Invalid exit status"
     )
 
+    add_executable(flix_ir_tests
+        tests/ir_tests.cpp
+    )
+
+    target_link_libraries(flix_ir_tests PRIVATE flix_core)
+
+    add_test(
+        NAME flix_ir_tests
+        COMMAND flix_ir_tests
+    )
+
 endif()
 
 # --------------------------------------------------
