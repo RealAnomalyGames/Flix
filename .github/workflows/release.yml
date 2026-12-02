@@ -135,15 +135,10 @@ jobs:
             release/flixc-linux-x64 \
             --clobber
 
+      
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.version }}
-          REPOSITORY: ${{ github.repository }}
         run: |
-          RELEASE_ID=$(gh api "repos/$REPOSITORY/releases/tags/$TAG" --jq .id)
-
-          gh api \
-            --method PATCH \
-            "repos/$REPOSITORY/releases/$RELEASE_ID" \
-            -F draft=false
+          gh release edit "$TAG" --draft=false
