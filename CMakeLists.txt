@@ -19,8 +19,8 @@ add_library(flix_core STATIC
     src/lexer/lexer.cpp
     src/parser/parser.cpp
     src/interpreter/interpreter.cpp
-    src/compiler/code_generator.cpp
     src/compiler/intermediate_representation.cpp
+    src/compiler/native_compiler.cpp
 )
 
 target_include_directories(flix_core
