@@ -259,37 +259,50 @@ namespace flix::compiler
 
 #else
 
+
         Bytes generateWindows(const IRProgram& program)
         {
+            constexpr std::uint32_t textRva = 0x1000;
+            constexpr std::uint32_t idataRva = 0x2000;
+
+            constexpr std::uint32_t iltOffset = 40;
+            constexpr std::uint32_t iatOffset = 72;
+
+            constexpr std::uint32_t getStdHandleNameOffset = 104;
+            constexpr std::uint32_t writeFileNameOffset = 120;
+            constexpr std::uint32_t exitProcessNameOffset = 136;
+            constexpr std::uint32_t dllNameOffset = 152;
+
+            constexpr std::uint64_t imageBase = 0x140000000ULL;
+
+            constexpr std::uint32_t fileAlignment = 0x200;
+            constexpr std::uint32_t sectionAlignment = 0x1000;
+
+            auto alignValue = [](std::uint32_t value,
+                                 std::uint32_t boundary)
+            {
+                return (value + boundary - 1) & ~(boundary - 1);
+            };
+
             Bytes code;
             Bytes strings;
 
-            struct Reference
+            struct RelativeReference
             {
-                std::size_t displacement;
+                std::size_t displacementOffset;
                 std::uint32_t targetRva;
             };
 
-            std::vector<Reference> references;
+            struct StringReference
+            {
+                std::size_t displacementOffset;
+                std::size_t stringOffset;
+            };
 
-            constexpr std::uint32_t textRva = 0x1000;
-            constexpr std::uint32_t idataRva = 0x2000;
-            constexpr std::uint64_t imageBase = 0x140000000ULL;
+            std::vector<RelativeReference> importReferences;
+            std::vector<StringReference> stringReferences;
 
-            // Import table layout in .idata.
-            constexpr std::uint32_t descriptorRva = idataRva;
-            constexpr std::uint32_t iltRva = idataRva + 40;
-            constexpr std::uint32_t iatRva = idataRva + 72;
-            constexpr std::uint32_t getStdHandleNameRva = idataRva + 104;
-            constexpr std::uint32_t writeFileNameRva = idataRva + 120;
-            constexpr std::uint32_t exitProcessNameRva = idataRva + 136;
-            constexpr std::uint32_t dllNameRva = idataRva + 160;
-
-            constexpr std::uint32_t getStdHandleIat = iatRva;
-            constexpr std::uint32_t writeFileIat = iatRva + 8;
-            constexpr std::uint32_t exitProcessIat = iatRva + 16;
-
-            auto callIat = [&](std::uint32_t rva)
+            auto emitIatCall = [&](std::uint32_t iatRva)
             {
                 append8(code, 0xFF);
                 append8(code, 0x15);
@@ -297,10 +310,37 @@ namespace flix::compiler
                 const std::size_t displacement = code.size();
                 append32(code, 0);
 
-                references.push_back({ displacement, rva });
+                importReferences.push_back({
+                    displacement,
+                    iatRva
+                });
             };
 
-            // Reserve Windows x64 shadow space and alignment.
+            auto emitStringAddress = [&](const std::string& value)
+            {
+                const std::size_t stringOffset = strings.size();
+
+                strings.insert(
+                    strings.end(),
+                    value.begin(),
+                    value.end()
+                );
+
+                append8(code, 0x48);
+                append8(code, 0x8D);
+                append8(code, 0x15);
+
+                const std::size_t displacement = code.size();
+                append32(code, 0);
+
+                stringReferences.push_back({
+                    displacement,
+                    stringOffset
+                });
+            };
+
+            // Reserve Windows x64 shadow space and maintain
+            // 16-byte stack alignment before API calls.
             append8(code, 0x48);
             append8(code, 0x83);
             append8(code, 0xEC);
@@ -314,44 +354,40 @@ namespace flix::compiler
                     std::string value = instruction.argument;
 
                     if (instruction.operation == IROperation::PrintLine)
+                    {
                         value += '\n';
-
-                    const std::uint32_t stringRva =
-                        textRva + static_cast<std::uint32_t>(
-                            code.size() + 0 /* patched below */
-                        );
+                    }
 
                     // GetStdHandle(STD_OUTPUT_HANDLE)
                     append8(code, 0xB9);
                     append32(code, static_cast<std::uint32_t>(-11));
-                    callIat(getStdHandleIat);
 
-                    // Preserve handle in RCX.
+                    emitIatCall(idataRva + iatOffset);
+
+                    // RCX = returned standard output handle.
                     append8(code, 0x48);
                     append8(code, 0x89);
                     append8(code, 0xC1);
 
-                    // lea rdx, [rip+string]
-                    append8(code, 0x48);
-                    append8(code, 0x8D);
-                    append8(code, 0x15);
+                    // RDX = address of string.
+                    emitStringAddress(value);
 
-                    const std::size_t stringDisplacement = code.size();
-                    append32(code, 0);
-
-                    // Number of bytes.
+                    // R8D = number of bytes to write.
                     append8(code, 0x41);
                     append8(code, 0xB8);
-                    append32(code, static_cast<std::uint32_t>(value.size()));
+                    append32(
+                        code,
+                        static_cast<std::uint32_t>(value.size())
+                    );
 
-                    // lpNumberOfBytesWritten = &[rsp+0x20]
+                    // R9 = pointer to bytes-written variable.
                     append8(code, 0x4C);
                     append8(code, 0x8D);
                     append8(code, 0x4C);
                     append8(code, 0x24);
-                    append8(code, 0x20);
+                    append8(code, 0x18);
 
-                    // lpOverlapped = nullptr (fifth argument)
+                    // Fifth argument (lpOverlapped) = nullptr.
                     append8(code, 0x48);
                     append8(code, 0xC7);
                     append8(code, 0x44);
@@ -359,180 +395,247 @@ namespace flix::compiler
                     append8(code, 0x20);
                     append32(code, 0);
 
-                    callIat(writeFileIat);
-
-                    // Save string relocation for later.
-                    references.push_back({
-                        stringDisplacement,
-                        0
-                    });
-
-                    strings.insert(
-                        strings.end(),
-                        value.begin(),
-                        value.end()
-                    );
-
-                    // Record its position using a temporary marker.
-                    references.back().targetRva =
-                        static_cast<std::uint32_t>(strings.size());
+                    // WriteFile(...)
+                    emitIatCall(idataRva + iatOffset + 8);
                 }
                 else if (instruction.operation == IROperation::Exit)
                 {
+                    // ExitProcess(status)
                     append8(code, 0xB9);
-                    append32(code, instruction.argument == "1" ? 1 : 0);
-                    callIat(exitProcessIat);
+                    append32(
+                        code,
+                        instruction.argument == "1" ? 1 : 0
+                    );
+
+                    emitIatCall(idataRva + iatOffset + 16);
                 }
             }
 
-            // Resolve calls and string references.
-            for (const auto& reference : references)
+            // Resolve references to the import address table.
+            for (const auto& reference : importReferences)
             {
-                if (reference.targetRva == 0)
-                {
-                    const std::int64_t next =
-                        static_cast<std::int64_t>(
-                            textRva + reference.displacement + 4
-                        );
+                const std::int64_t instructionEnd =
+                    static_cast<std::int64_t>(
+                        textRva + reference.displacementOffset + 4
+                    );
 
-                    const std::int64_t target = reference.targetRva == 0
-                        ? reference.targetRva
-                        : reference.targetRva;
+                const std::int64_t displacement =
+                    static_cast<std::int64_t>(reference.targetRva) -
+                    instructionEnd;
 
-                    (void)target;
-
-                    // Import calls are identified by their displacement
-                    // location and patched to the corresponding IAT.
-                    // String references are patched separately below.
-                    continue;
-                }
+                patch32(
+                    code,
+                    reference.displacementOffset,
+                    static_cast<std::uint32_t>(displacement)
+                );
             }
 
-            // Rebuild code with explicit string locations.
-            // String references are located by their LEA opcode.
-            std::size_t search = 0;
-            std::size_t stringIndex = 0;
+            // Resolve references to embedded strings.
+            const std::uint32_t stringStart =
+                textRva + static_cast<std::uint32_t>(code.size());
 
-            while (search + 7 <= code.size() && stringIndex < strings.size())
+            for (const auto& reference : stringReferences)
             {
-                if (code[search] == 0x48 &&
-                    code[search + 1] == 0x8D &&
-                    code[search + 2] == 0x15)
-                {
-                    const std::uint32_t length =
-                        static_cast<std::uint32_t>(strings.size()) -
-                        static_cast<std::uint32_t>(stringIndex);
+                const std::int64_t instructionEnd =
+                    static_cast<std::int64_t>(
+                        textRva + reference.displacementOffset + 4
+                    );
 
-                    (void)length;
-                }
+                const std::int64_t target =
+                    static_cast<std::int64_t>(
+                        stringStart + reference.stringOffset
+                    );
 
-                ++search;
+                patch32(
+                    code,
+                    reference.displacementOffset,
+                    static_cast<std::uint32_t>(target - instructionEnd)
+                );
             }
 
-            // The final PE section and import directory are assembled below.
-            // The code generator uses a second pass to resolve relative
-            // references after the code and data section sizes are known.
+            // Append strings after machine code.
+            code.insert(
+                code.end(),
+                strings.begin(),
+                strings.end()
+            );
 
-            Bytes idata(176, 0);
+            // --------------------------------------------------
+            // Import section
+            // --------------------------------------------------
+
+            Bytes idata(168, 0);
 
             auto put32 = [&](std::size_t offset, std::uint32_t value)
             {
                 for (int i = 0; i < 4; ++i)
-                    idata[offset + i] = (value >> (i * 8)) & 0xff;
+                {
+                    idata.at(offset + i) =
+                        static_cast<std::uint8_t>(
+                            (value >> (i * 8)) & 0xFF
+                        );
+                }
             };
 
             auto put64 = [&](std::size_t offset, std::uint64_t value)
             {
                 for (int i = 0; i < 8; ++i)
-                    idata[offset + i] = (value >> (i * 8)) & 0xff;
+                {
+                    idata.at(offset + i) =
+                        static_cast<std::uint8_t>(
+                            (value >> (i * 8)) & 0xFF
+                        );
+                }
             };
 
-            put32(0, iltRva);
-            put32(12, dllNameRva);
-            put32(16, iatRva);
+            const std::uint32_t getStdHandleHint =
+                idataRva + getStdHandleNameOffset;
 
-            put64(40, getStdHandleNameRva);
-            put64(48, writeFileNameRva);
-            put64(56, exitProcessNameRva);
+            const std::uint32_t writeFileHint =
+                idataRva + writeFileNameOffset;
 
-            put64(72, getStdHandleNameRva);
-            put64(80, writeFileNameRva);
-            put64(88, exitProcessNameRva);
+            const std::uint32_t exitProcessHint =
+                idataRva + exitProcessNameOffset;
 
-            const char* names[] = {
-                "GetStdHandle",
-                "WriteFile",
-                "ExitProcess"
-            };
+            // IMAGE_IMPORT_DESCRIPTOR
+            put32(0, idataRva + iltOffset);
+            put32(12, idataRva + dllNameOffset);
+            put32(16, idataRva + iatOffset);
 
-            const std::uint32_t nameOffsets[] = {
-                104, 120, 136
-            };
+            // Import lookup table.
+            put64(iltOffset, getStdHandleHint);
+            put64(iltOffset + 8, writeFileHint);
+            put64(iltOffset + 16, exitProcessHint);
 
-            for (int i = 0; i < 3; ++i)
+            // Import address table.
+            put64(iatOffset, getStdHandleHint);
+            put64(iatOffset + 8, writeFileHint);
+            put64(iatOffset + 16, exitProcessHint);
+
+            auto putImportName = [&](std::uint32_t offset,
+                                     const char* name)
             {
-                const std::string name = names[i];
+                idata.at(offset) = 0;
+                idata.at(offset + 1) = 0;
 
-                idata[nameOffsets[i]] = 0;
-                idata[nameOffsets[i] + 1] = 0;
+                const std::string value(name);
 
-                for (std::size_t j = 0; j < name.size(); ++j)
-                    idata[nameOffsets[i] + 2 + j] = name[j];
+                for (std::size_t i = 0; i < value.size(); ++i)
+                {
+                    idata.at(offset + 2 + i) =
+                        static_cast<std::uint8_t>(value[i]);
+                }
+            };
+
+            putImportName(
+                getStdHandleNameOffset,
+                "GetStdHandle"
+            );
+
+            putImportName(
+                writeFileNameOffset,
+                "WriteFile"
+            );
+
+            putImportName(
+                exitProcessNameOffset,
+                "ExitProcess"
+            );
+
+            const std::string dllName = "KERNEL32.dll";
+
+            for (std::size_t i = 0; i < dllName.size(); ++i)
+            {
+                idata.at(dllNameOffset + i) =
+                    static_cast<std::uint8_t>(dllName[i]);
             }
 
-            const std::string dll = "KERNEL32.dll";
+            const std::uint32_t textVirtualSize =
+                static_cast<std::uint32_t>(code.size());
 
-            for (std::size_t i = 0; i < dll.size(); ++i)
-                idata[160 + i] = dll[i];
+            const std::uint32_t idataVirtualSize =
+                static_cast<std::uint32_t>(idata.size());
+
+            const std::uint32_t textRawSize =
+                alignValue(textVirtualSize, fileAlignment);
+
+            const std::uint32_t idataRawSize =
+                alignValue(idataVirtualSize, fileAlignment);
+
+            const std::uint32_t textRawPointer = fileAlignment;
+
+            const std::uint32_t idataRawPointer =
+                textRawPointer + textRawSize;
+
+            const std::uint32_t sizeOfImage =
+                alignValue(
+                    idataRva + idataVirtualSize,
+                    sectionAlignment
+                );
+
+            // --------------------------------------------------
+            // DOS header
+            // --------------------------------------------------
 
             Bytes file(0x80, 0);
+
             file[0] = 'M';
             file[1] = 'Z';
 
-            // DOS header e_lfanew.
-            file[0x3c] = 0x80;
+            patch32(file, 0x3C, 0x80);
 
             append8(file, 'P');
             append8(file, 'E');
             append8(file, 0);
             append8(file, 0);
 
-            append16(file, 0x8664);
-            append16(file, 2);
-            append32(file, 0);
-            append32(file, 0);
-            append32(file, 0);
-            append16(file, 240);
-            append16(file, 0x0022);
+            // --------------------------------------------------
+            // COFF header
+            // --------------------------------------------------
 
-            // PE32+ optional header.
-            append16(file, 0x20b);
+            append16(file, 0x8664); // AMD64
+            append16(file, 2);      // Sections
+            append32(file, 0);      // Timestamp
+            append32(file, 0);      // Symbol table
+            append32(file, 0);      // Symbols
+            append16(file, 240);    // Optional header size
+            append16(file, 0x0022); // Executable, large address aware
+
+            // --------------------------------------------------
+            // PE32+ optional header
+            // --------------------------------------------------
+
+            append16(file, 0x020B);
             append8(file, 14);
             append8(file, 0);
 
-            append32(file, static_cast<std::uint32_t>(code.size()));
-            append32(file, static_cast<std::uint32_t>(idata.size()));
+            append32(file, textRawSize);
+            append32(file, idataRawSize);
             append32(file, 0);
-            append32(file, textRva);
-            append32(file, textRva);
+
+            append32(file, textRva); // Entry point
+            append32(file, textRva); // Base of code
             append64(file, imageBase);
-            append32(file, 0x1000);
-            append32(file, 0x200);
+
+            append32(file, sectionAlignment);
+            append32(file, fileAlignment);
 
             append16(file, 6);
             append16(file, 0);
+
             append16(file, 0);
             append16(file, 0);
+
             append16(file, 6);
             append16(file, 0);
 
             append32(file, 0);
-            append32(file, 0x3000);
-            append32(file, 0x200);
+            append32(file, sizeOfImage);
+            append32(file, fileAlignment);
             append32(file, 0);
 
-            append16(file, 3);
-            append16(file, 0x8160);
+            append16(file, 3);      // Windows console
+            append16(file, 0x0100); // NX compatible
 
             append64(file, 0x100000);
             append64(file, 0x1000);
@@ -542,75 +645,96 @@ namespace flix::compiler
             append32(file, 0);
             append32(file, 16);
 
-            // Import data directory.
-            append32(file, descriptorRva);
+            // Export directory.
+            append32(file, 0);
+            append32(file, 0);
+
+            // Import directory.
+            append32(file, idataRva);
             append32(file, 40);
 
-            for (int i = 1; i < 16; ++i)
+            // Remaining data directories.
+            for (int i = 2; i < 16; ++i)
             {
                 append32(file, 0);
                 append32(file, 0);
             }
 
-            // Section headers.
-            auto section = [&](const char* name,
-                               std::uint32_t virtualSize,
-                               std::uint32_t virtualAddress,
-                               std::uint32_t rawSize,
-                               std::uint32_t rawPointer,
-                               std::uint32_t characteristics)
+            // --------------------------------------------------
+            // Section headers
+            // --------------------------------------------------
+
+            auto appendSection = [&](const char* name,
+                                     std::uint32_t virtualSize,
+                                     std::uint32_t virtualAddress,
+                                     std::uint32_t rawSize,
+                                     std::uint32_t rawPointer,
+                                     std::uint32_t characteristics)
             {
                 for (int i = 0; i < 8; ++i)
-                    append8(file, name[i] ? name[i] : 0);
+                {
+                    append8(
+                        file,
+                        name[i] ? static_cast<std::uint8_t>(name[i]) : 0
+                    );
+                }
 
                 append32(file, virtualSize);
                 append32(file, virtualAddress);
                 append32(file, rawSize);
                 append32(file, rawPointer);
+
                 append32(file, 0);
                 append32(file, 0);
+
                 append16(file, 0);
                 append16(file, 0);
+
                 append32(file, characteristics);
             };
 
-            section(
+            appendSection(
                 ".text",
-                static_cast<std::uint32_t>(code.size() + strings.size()),
+                textVirtualSize,
                 textRva,
-                static_cast<std::uint32_t>((code.size() + strings.size() + 0x1ff) & ~0x1ff),
-                0x200,
+                textRawSize,
+                textRawPointer,
                 0x60000020
             );
 
-            section(
+            appendSection(
                 ".idata",
-                static_cast<std::uint32_t>(idata.size()),
+                idataVirtualSize,
                 idataRva,
-                0x200,
-                0x200 + static_cast<std::uint32_t>(
-                    (code.size() + strings.size() + 0x1ff) & ~0x1ff
-                ),
+                idataRawSize,
+                idataRawPointer,
                 0xC0000040
             );
 
-            align(file, 0x200);
+            // The PE headers must occupy exactly 0x200 bytes.
+            if (file.size() > fileAlignment)
+            {
+                throw std::runtime_error(
+                    "PE headers exceed the configured file alignment."
+                );
+            }
 
-            const std::size_t textRawStart = file.size();
+            file.resize(fileAlignment, 0);
 
+            // .text section.
             file.insert(file.end(), code.begin(), code.end());
-            file.insert(file.end(), strings.begin(), strings.end());
+            file.resize(
+                textRawPointer + textRawSize,
+                0
+            );
 
-            align(file, 0x200);
-
+            // .idata section.
             file.insert(file.end(), idata.begin(), idata.end());
-            align(file, 0x200);
+            file.resize(
+                idataRawPointer + idataRawSize,
+                0
+            );
 
-            // Set executable entry point to the start of .text.
-            // Note: the PE code references are resolved by the backend
-            // before this image is finalized.
-
-            (void)textRawStart;
             return file;
         }
 
