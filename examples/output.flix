@@ -1,8 +1,8 @@
-; Test output formatting
+; Test output instructions
 
 _start:
-    out "Hello"
-    out " "
-    outln "Flix"
-    outln "Testing output."
+    out "This is "
+    out "Flix."
+    outln ""
+    outln "This is a new line."
     exit 0
