@@ -16,6 +16,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 add_library(flix_core STATIC
     src/core/version.cpp
+    src/lexer/lexer.cpp
 )
 
 target_include_directories(flix_core
@@ -64,6 +65,12 @@ endif()
 include(CTest)
 
 if(BUILD_TESTING)
+    add_executable(flix_lexer_tests
+        tests/lexer_tests.cpp
+    )
+
+    target_link_libraries(flix_lexer_tests PRIVATE flix_core)
+
     add_test(
         NAME flix_version
         COMMAND flix --version
@@ -72,6 +79,11 @@ if(BUILD_TESTING)
     add_test(
         NAME flixc_version
         COMMAND flixc --version
+    )
+
+    add_test(
+        NAME flix_lexer_tests
+        COMMAND flix_lexer_tests
     )
 endif()
 
