@@ -18,6 +18,7 @@ add_library(flix_core STATIC
     src/core/version.cpp
     src/lexer/lexer.cpp
     src/parser/parser.cpp
+    src/interpreter/interpreter.cpp
 )
 
 target_include_directories(flix_core
@@ -96,6 +97,17 @@ if(BUILD_TESTING)
     add_test(
         NAME flix_parser_tests
         COMMAND flix_parser_tests
+    )
+
+    add_executable(flix_interpreter_tests
+        tests/interpreter_tests.cpp
+    )
+
+    target_link_libraries(flix_interpreter_tests PRIVATE flix_core)
+
+    add_test(
+        NAME flix_interpreter_tests
+        COMMAND flix_interpreter_tests
     )
 endif()
 
