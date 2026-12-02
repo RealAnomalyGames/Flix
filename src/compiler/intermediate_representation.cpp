@@ -2,79 +2,59 @@
 
 #include <stdexcept>
 
-namespace flix
+namespace flix::compiler
 {
-    namespace compiler
+    IRProgram lower_to_ir(const Program& program)
     {
-        namespace
+        IRProgram result;
+        result.entryPoint = program.entryPoint;
+
+        for (const auto& instruction : program.instructions)
         {
-            IROperation convert_operation(InstructionType type)
+            IRInstruction ir{};
+
+            switch (instruction.type)
             {
-                switch (type)
-                {
-                    case InstructionType::Out:
-                        return IROperation::Print;
+                case InstructionType::Out:
+                    ir.operation = IROperation::Print;
+                    break;
 
-                    case InstructionType::Outln:
-                        return IROperation::PrintLine;
+                case InstructionType::Outln:
+                    ir.operation = IROperation::PrintLine;
+                    break;
 
-                    case InstructionType::Exit:
-                        return IROperation::Exit;
-                }
+                case InstructionType::Exit:
+                    ir.operation = IROperation::Exit;
+                    break;
 
-                throw std::invalid_argument(
-                    "Unknown Flix instruction type."
-                );
+                default:
+                    throw std::runtime_error("Unknown instruction.");
             }
 
-            IROperandType convert_operand_type(OperandType type)
+            switch (instruction.operandType)
             {
-                switch (type)
-                {
-                    case OperandType::String:
-                        return IROperandType::String;
+                case OperandType::String:
+                    ir.operandType = IROperandType::String;
+                    break;
 
-                    case OperandType::Identifier:
-                        return IROperandType::Identifier;
+                case OperandType::Identifier:
+                    ir.operandType = IROperandType::Identifier;
+                    break;
 
-                    case OperandType::Integer:
-                        return IROperandType::Integer;
-                }
+                case OperandType::Integer:
+                    ir.operandType = IROperandType::Integer;
+                    break;
 
-                throw std::invalid_argument(
-                    "Unknown Flix operand type."
-                );
+                default:
+                    throw std::runtime_error("Unknown operand.");
             }
+
+            ir.argument = instruction.argument;
+            ir.line = instruction.line;
+
+            result.instructions.push_back(std::move(ir));
         }
 
-        IRProgram lower_to_ir(const Program& program)
-        {
-            IRProgram result;
-
-            result.entryPoint = program.entryPoint;
-            result.instructions.reserve(
-                program.instructions.size()
-            );
-
-            for (const Instruction& instruction : program.instructions)
-            {
-                IRInstruction irInstruction;
-
-                irInstruction.operation =
-                    convert_operation(instruction.type);
-
-                irInstruction.operandType =
-                    convert_operand_type(instruction.operandType);
-
-                irInstruction.argument = instruction.argument;
-                irInstruction.line = instruction.line;
-
-                result.instructions.push_back(
-                    std::move(irInstruction)
-                );
-            }
-
-            return result;
-        }
+        return result;
     }
 }
