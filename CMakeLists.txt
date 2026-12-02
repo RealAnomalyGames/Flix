@@ -135,6 +135,70 @@ if(BUILD_TESTING)
         NAME flix_compiler_tests
         COMMAND flix_compiler_tests
     )
+
+    # --------------------------------------------------
+    # Flix Integration Tests
+    # --------------------------------------------------
+
+    function(add_flix_test test_name source_file expected_exit)
+        add_test(
+            NAME ${test_name}
+            COMMAND ${CMAKE_COMMAND}
+                "-DFLIX_EXECUTABLE=$<TARGET_FILE:flix>"
+                "-DFLIX_SOURCE=${CMAKE_SOURCE_DIR}/${source_file}"
+                "-DEXPECTED_EXIT_CODE=${expected_exit}"
+                "-DEXPECTED_ERROR=${ARGN}"
+                -P "${CMAKE_SOURCE_DIR}/tests/run_flix_test.cmake"
+        )
+    endfunction()
+
+    # Valid programs
+    add_flix_test(
+        flix_example_hello
+        examples/hello.flix
+        0
+    )
+
+    add_flix_test(
+        flix_example_output
+        examples/output.flix
+        0
+    )
+
+    add_flix_test(
+        flix_exit_success
+        examples/exit_success.flix
+        0
+    )
+
+    add_flix_test(
+        flix_exit_error
+        examples/exit_error.flix
+        1
+    )
+
+    # Invalid programs
+    add_flix_test(
+        flix_invalid_syntax
+        examples/invalid_syntax.flix
+        1
+        "Unknown instruction"
+    )
+
+    add_flix_test(
+        flix_invalid_entry
+        examples/invalid_entry.flix
+        1
+        "Expected entry point"
+    )
+
+    add_flix_test(
+        flix_invalid_exit
+        examples/invalid_exit.flix
+        1
+        "Invalid exit status"
+    )
+
 endif()
 
 # --------------------------------------------------
