@@ -1,7 +1,6 @@
-
 #include "flix/lexer/lexer.hpp"
 #include "flix/parser/parser.hpp"
-#include "flix/compiler/code_generator.hpp"
+#include "flix/compiler/intermediate_representation.hpp"
 
 #include <cstdlib>
 #include <iostream>
@@ -29,85 +28,48 @@ static Program parseSource(const std::string& source)
 
 int main()
 {
-    CodeGenerator generator;
-
     {
-        Program program = parseSource(
+        const Program program = parseSource(
             "_start:\n"
             "out \"Hello\"\n"
+            "outln \"World\"\n"
             "exit 0\n"
         );
 
-        const std::string generated = generator.generate(program);
+        const auto ir = compiler::lower_to_ir(program);
+
+        check(ir.entryPoint == "_start", "Preserves program entry point");
+        check(ir.instructions.size() == 3, "Lowers all instructions");
 
         check(
-            generated.find("std::cout << \"Hello\";") != std::string::npos,
-            "Generates native output code"
+            ir.instructions[0].operation ==
+                compiler::IROperation::Print,
+            "Lowers out instruction"
         );
 
         check(
-            generated.find("return 0;") != std::string::npos,
-            "Generates successful exit code"
+            ir.instructions[1].operation ==
+                compiler::IROperation::PrintLine,
+            "Lowers outln instruction"
+        );
+
+        check(
+            ir.instructions[2].operation ==
+                compiler::IROperation::Exit,
+            "Lowers exit instruction"
+        );
+
+        check(
+            ir.instructions[0].argument == "Hello",
+            "Preserves string arguments"
+        );
+
+        check(
+            ir.instructions[2].argument == "0",
+            "Preserves exit status"
         );
     }
 
-    {
-        Program program = parseSource(
-            "_start:\n"
-            "outln \"Hello\"\n"
-            "exit 1\n"
-        );
-
-        const std::string generated = generator.generate(program);
-
-        check(
-            generated.find("std::cout << \"Hello\" << '\\n';") !=
-                std::string::npos,
-            "Generates newline output code"
-        );
-
-        check(
-            generated.find("return 1;") != std::string::npos,
-            "Generates error exit code"
-        );
-    }
-
-    {
-        Program program = parseSource(
-            "_start:\n"
-            "out \"Quote: \\\"Hello\\\"\"\n"
-            "exit 0\n"
-        );
-
-        const std::string generated = generator.generate(program);
-
-        check(
-            generated.find("Quote: \\\"Hello\\\"") != std::string::npos,
-            "Escapes string contents correctly"
-        );
-    }
-
-    {
-        Program program = parseSource(
-            "_start:\n"
-            "out message\n"
-            "exit 0\n"
-        );
-
-        bool rejected = false;
-
-        try
-        {
-            generator.generate(program);
-        }
-        catch (const std::runtime_error&)
-        {
-            rejected = true;
-        }
-
-        check(rejected, "Rejects unresolved identifiers");
-    }
-
-    std::cout << "\nAll compiler tests passed.\n";
+    std::cout << "\nAll compiler IR tests passed.\n";
     return 0;
 }
