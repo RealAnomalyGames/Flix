@@ -17,6 +17,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 add_library(flix_core STATIC
     src/core/version.cpp
     src/lexer/lexer.cpp
+    src/parser/parser.cpp
 )
 
 target_include_directories(flix_core
