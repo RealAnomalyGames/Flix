@@ -53,10 +53,12 @@ target_compile_definitions(flixc PRIVATE
 
 if(MSVC)
     target_compile_definitions(flixc PRIVATE
+        "FLIX_HOST_CXX_COMPILER=\"cl\""
         FLIX_HOST_COMPILER_MSVC=1
     )
 else()
     target_compile_definitions(flixc PRIVATE
+        "FLIX_HOST_CXX_COMPILER=\"c++\""
         FLIX_HOST_COMPILER_MSVC=0
     )
 endif()
