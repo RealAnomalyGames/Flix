@@ -64,6 +64,7 @@ namespace
         return name;
     }
 
+    
     int compileNative(
         const std::filesystem::path& generatedSource,
         const std::filesystem::path& outputFile
@@ -71,26 +72,27 @@ namespace
     {
         const std::string compiler = FLIX_HOST_CXX_COMPILER;
 
-        std::string command = quoteArgument(compiler);
-
 #if FLIX_HOST_COMPILER_MSVC
-        const std::filesystem::path objectFile =
-            generatedSource.parent_path() /
-            (generatedSource.stem().string() + ".obj");
+        std::string command = compiler;
 
         command += " /nologo /EHsc /std:c++17 /O2 ";
         command += quoteArgument(generatedSource.string());
-        command += " /Fo:" + quoteArgument(objectFile.string());
-        command += " /Fe:" + quoteArgument(outputFile.string());
+        command += " /Fe";
+        command += quoteArgument(outputFile.string());
 #else
+        std::string command = quoteArgument(compiler);
+
         command += " -std=c++17 -O2 ";
         command += quoteArgument(generatedSource.string());
         command += " -o ";
         command += quoteArgument(outputFile.string());
 #endif
+    
+        std::cout << "Flix: Running native compiler...\n";
 
         return std::system(command.c_str());
     }
+
 }
 
 int main(int argc, char* argv[])
