@@ -44,10 +44,10 @@ int main()
         check(tokens[0].type == TokenType::Instruction,
               "Recognizes out");
 
-        check(tokens[2].type == TokenType::Instruction,
+        check(tokens[1].type == TokenType::Instruction,
               "Recognizes outln");
 
-        check(tokens[4].type == TokenType::Instruction,
+        check(tokens[2].type == TokenType::Instruction,
               "Recognizes exit");
     }
 
