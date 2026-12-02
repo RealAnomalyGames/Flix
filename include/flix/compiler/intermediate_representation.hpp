@@ -5,38 +5,35 @@
 #include <string>
 #include <vector>
 
-namespace flix
+namespace flix::compiler
 {
-    namespace compiler
+    enum class IROperation
     {
-        enum class IROperation
-        {
-            Print,
-            PrintLine,
-            Exit
-        };
+        Print,
+        PrintLine,
+        Exit
+    };
 
-        enum class IROperandType
-        {
-            String,
-            Identifier,
-            Integer
-        };
+    enum class IROperandType
+    {
+        String,
+        Identifier,
+        Integer
+    };
 
-        struct IRInstruction
-        {
-            IROperation operation;
-            IROperandType operandType;
-            std::string argument;
-            int line;
-        };
+    struct IRInstruction
+    {
+        IROperation operation;
+        IROperandType operandType;
+        std::string argument;
+        int line;
+    };
 
-        struct IRProgram
-        {
-            std::string entryPoint;
-            std::vector<IRInstruction> instructions;
-        };
+    struct IRProgram
+    {
+        std::string entryPoint;
+        std::vector<IRInstruction> instructions;
+    };
 
-        IRProgram lower_to_ir(const Program& program);
-    }
+    IRProgram lower_to_ir(const Program& program);
 }
