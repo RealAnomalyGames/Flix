@@ -230,7 +230,7 @@ namespace flix::compiler
             append16(file, 2);       // ET_EXEC
             append16(file, 62);      // x86-64
             append32(file, 1);
-            append64(file, base + headerSize + 64 + 56);
+            append64(file, base + 0x1000);
             append64(file, 64);
             append64(file, 0);
             append32(file, 0);
