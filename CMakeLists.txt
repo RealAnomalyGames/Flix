@@ -124,6 +124,17 @@ if(BUILD_TESTING)
         NAME flix_interpreter_tests
         COMMAND flix_interpreter_tests
     )
+
+    add_executable(flix_compiler_tests
+        tests/compiler_tests.cpp
+    )
+
+    target_link_libraries(flix_compiler_tests PRIVATE flix_core)
+
+    add_test(
+        NAME flix_compiler_tests
+        COMMAND flix_compiler_tests
+    )
 endif()
 
 # --------------------------------------------------
