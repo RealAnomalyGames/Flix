@@ -20,6 +20,7 @@ add_library(flix_core STATIC
     src/parser/parser.cpp
     src/interpreter/interpreter.cpp
     src/compiler/code_generator.cpp
+    src/compiler/intermediate_representation.cpp
 )
 
 target_include_directories(flix_core
