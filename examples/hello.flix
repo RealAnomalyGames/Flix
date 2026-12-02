@@ -1,5 +1,6 @@
-; My first executable Flix program
+; Basic Flix program
 
 _start:
-    out "Hello, World!"
+    outln "Hello, World!"
+    outln "Welcome to Flix."
     exit 0
