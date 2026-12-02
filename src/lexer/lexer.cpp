@@ -58,7 +58,9 @@ namespace flix
 
     char Lexer::advance()
     {
-        return source_[current_++];
+        char c = source_[current_++];
+        column_++;
+        return c;
     }
 
     char Lexer::peek() const
