@@ -1,3 +1,4 @@
+
 #include "flix/lexer/lexer.hpp"
 
 #include <cstdlib>
@@ -26,18 +27,24 @@ static std::vector<Token> tokenize(const std::string& source)
 
 int main()
 {
-    // Label recognition
+    // Labels
     {
-        auto tokens = tokenize("_start:");
+        auto tokens = tokenize("_start: _data:");
 
         check(tokens[0].type == TokenType::Label,
               "Recognizes entry point labels");
 
         check(tokens[0].value == "_start",
-              "Preserves label name");
+              "Preserves entry point name");
+
+        check(tokens[1].type == TokenType::Label,
+              "Recognizes data section labels");
+
+        check(tokens[1].value == "_data",
+              "Preserves data section name");
     }
 
-    // Instruction recognition
+    // Instructions
     {
         auto tokens = tokenize("out outln exit");
 
@@ -51,7 +58,38 @@ int main()
               "Recognizes exit");
     }
 
-    // String recognition
+    // Variable types
+    {
+        auto tokens = tokenize("int float str bool");
+
+        check(tokens[0].type == TokenType::VariableType,
+              "Recognizes int");
+
+        check(tokens[1].type == TokenType::VariableType,
+              "Recognizes float");
+
+        check(tokens[2].type == TokenType::VariableType,
+              "Recognizes str");
+
+        check(tokens[3].type == TokenType::VariableType,
+              "Recognizes bool");
+    }
+
+    // Identifiers
+    {
+        auto tokens = tokenize("player_name game_score");
+
+        check(tokens[0].type == TokenType::Identifier,
+              "Recognizes identifiers");
+
+        check(tokens[0].value == "player_name",
+              "Preserves snake_case identifiers");
+
+        check(tokens[1].value == "game_score",
+              "Recognizes additional variable names");
+    }
+
+    // Strings
     {
         auto tokens = tokenize("\"Hello, World!\"");
 
@@ -67,21 +105,68 @@ int main()
         auto tokens = tokenize("\"Hello\\nWorld\"");
 
         check(tokens[0].value == "Hello\nWorld",
-              "Decodes newline escape sequences");
+              "Decodes newline escapes");
     }
 
-    // Integer recognition
+    // Integers
     {
-        auto tokens = tokenize("exit 0");
+        auto tokens = tokenize("123");
 
-        check(tokens[1].type == TokenType::Integer,
+        check(tokens[0].type == TokenType::Integer,
               "Recognizes integers");
 
-        check(tokens[1].value == "0",
+        check(tokens[0].value == "123",
               "Preserves integer values");
     }
 
-    // Comment recognition
+    // Floats
+    {
+        auto tokens = tokenize("3.14 0.5 100.0");
+
+        check(tokens[0].type == TokenType::Float,
+              "Recognizes floating-point values");
+
+        check(tokens[0].value == "3.14",
+              "Preserves floating-point values");
+
+        check(tokens[1].type == TokenType::Float,
+              "Recognizes decimal values");
+
+        check(tokens[2].type == TokenType::Float,
+              "Recognizes whole-number floats");
+    }
+
+    // Booleans
+    {
+        auto tokens = tokenize("true false");
+
+        check(tokens[0].type == TokenType::Boolean,
+              "Recognizes true");
+
+        check(tokens[1].type == TokenType::Boolean,
+              "Recognizes false");
+    }
+
+    // Nil
+    {
+        auto tokens = tokenize("nil");
+
+        check(tokens[0].type == TokenType::Nil,
+              "Recognizes nil");
+    }
+
+    // Commas
+    {
+        auto tokens = tokenize("int score, 100");
+
+        check(tokens[2].type == TokenType::Comma,
+              "Recognizes commas");
+
+        check(tokens[2].value == ",",
+              "Preserves comma value");
+    }
+
+    // Comments
     {
         auto tokens = tokenize("; This is a comment");
 
@@ -92,20 +177,12 @@ int main()
               "Preserves comment contents");
     }
 
-    // Newline recognition
+    // Newlines
     {
         auto tokens = tokenize("_start:\nout \"Hello\"");
 
         check(tokens[1].type == TokenType::Newline,
               "Recognizes newlines");
-    }
-
-    // Identifier recognition
-    {
-        auto tokens = tokenize("message");
-
-        check(tokens[0].type == TokenType::Identifier,
-              "Recognizes identifiers");
     }
 
     // End of file
@@ -149,6 +226,5 @@ int main()
     }
 
     std::cout << "\nAll lexer tests passed.\n";
-
     return 0;
 }
