@@ -41,7 +41,7 @@ namespace flix
                     {
                         throw RuntimeError(
                             instruction.line,
-                            "Unknown identifier '" +
+                            "Variable output is not implemented yet: '" +
                             instruction.argument + "'"
                         );
                     }
@@ -62,6 +62,15 @@ namespace flix
                     }
 
                     break;
+                }
+
+                case InstructionType::Variable:
+                {
+                    throw RuntimeError(
+                        instruction.line,
+                        "Variable execution is not implemented yet: '" +
+                        instruction.variableName + "'"
+                    );
                 }
 
                 case InstructionType::Exit:
