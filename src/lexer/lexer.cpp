@@ -1,6 +1,5 @@
 #include "flix/lexer/lexer.hpp"
 
-#include <sstream>
 #include <utility>
 
 namespace flix
@@ -11,9 +10,14 @@ namespace flix
         {
             case TokenType::Label:       return "LABEL";
             case TokenType::Instruction: return "INSTRUCTION";
+            case TokenType::VariableType:return "VARIABLE_TYPE";
             case TokenType::Identifier:  return "IDENTIFIER";
             case TokenType::String:      return "STRING";
             case TokenType::Integer:     return "INTEGER";
+            case TokenType::Float:       return "FLOAT";
+            case TokenType::Boolean:     return "BOOLEAN";
+            case TokenType::Nil:         return "NIL";
+            case TokenType::Comma:       return "COMMA";
             case TokenType::Comment:     return "COMMENT";
             case TokenType::Newline:     return "NEWLINE";
             case TokenType::EndOfFile:   return "EOF";
@@ -140,6 +144,27 @@ namespace flix
             return;
         }
 
+        if (name == "int" ||
+            name == "float" ||
+            name == "str" ||
+            name == "bool")
+        {
+            addToken(TokenType::VariableType, name);
+            return;
+        }
+
+        if (name == "true" || name == "false")
+        {
+            addToken(TokenType::Boolean, name);
+            return;
+        }
+
+        if (name == "nil")
+        {
+            addToken(TokenType::Nil, name);
+            return;
+        }
+
         addToken(TokenType::Identifier, name);
     }
 
@@ -148,12 +173,26 @@ namespace flix
         while (isDigit(peek()))
             advance();
 
+        bool isFloat = false;
+
+        if (peek() == '.' && isDigit(peekNext()))
+        {
+            isFloat = true;
+            advance();
+
+            while (isDigit(peek()))
+                advance();
+        }
+
         std::string value = source_.substr(
             start_,
             current_ - start_
         );
 
-        addToken(TokenType::Integer, value);
+        addToken(
+            isFloat ? TokenType::Float : TokenType::Integer,
+            value
+        );
     }
 
     void Lexer::scanString()
@@ -218,7 +257,6 @@ namespace flix
         }
 
         advance();
-
         addToken(TokenType::String, value);
     }
 
@@ -275,6 +313,10 @@ namespace flix
                 scanString();
                 return;
 
+            case ',':
+                addToken(TokenType::Comma, ",");
+                return;
+
             default:
                 if (isIdentifierStart(c))
                 {
@@ -313,13 +355,8 @@ namespace flix
 
             scanToken();
 
-            if (current_ > 0)
-            {
-                // Track the current column after ordinary characters.
-                // Newline handling resets the column separately.
-                if (line_ == startLine_)
-                    column_ += current_ - start_;
-            }
+            // advance() already updates column_. Do not add the
+            // consumed character count a second time.
         }
 
         tokens_.push_back({
