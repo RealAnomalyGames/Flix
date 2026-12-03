@@ -260,7 +260,7 @@ namespace flix
                 error(first, "Unknown section label '" + first.value + "'");
             }
 
-            if (!foundEntryPoint)
+            if (!foundEntryPoint && !inDataSection)
             {
                 error(first, "Expected entry point '_start:'");
             }
