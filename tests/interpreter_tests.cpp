@@ -28,7 +28,7 @@ static Program parseSource(const std::string& source)
     return parser.parse();
 }
 
-static bool runtimeRejects(const std::string& source)
+static bool rejects(const std::string& source)
 {
     try
     {
@@ -38,6 +38,10 @@ static bool runtimeRejects(const std::string& source)
         interpreter.execute(program);
         return false;
     }
+    catch (const ParserError&)
+    {
+        return true;
+    }
     catch (const RuntimeError&)
     {
         return true;
@@ -46,6 +50,7 @@ static bool runtimeRejects(const std::string& source)
 
 int main()
 {
+    // Basic output
     {
         Program program = parseSource(
             "_start:\n"
@@ -59,10 +64,12 @@ int main()
 
         check(output.str() == "Hello",
               "out prints without a newline");
+
         check(status == 0,
               "exit 0 returns success");
     }
 
+    // Newline output
     {
         Program program = parseSource(
             "_start:\n"
@@ -78,6 +85,7 @@ int main()
               "outln prints with a newline");
     }
 
+    // Multiple instructions
     {
         Program program = parseSource(
             "_start:\n"
@@ -94,6 +102,7 @@ int main()
               "Executes multiple instructions in order");
     }
 
+    // Error exit
     {
         Program program = parseSource(
             "_start:\n"
@@ -107,10 +116,12 @@ int main()
 
         check(output.str() == "Starting\n",
               "Executes instructions before exit");
+
         check(status == 1,
               "exit 1 returns error status");
     }
 
+    // Comments and blank lines
     {
         Program program = parseSource(
             "; Program comment\n"
@@ -124,16 +135,44 @@ int main()
         Interpreter interpreter(output);
         interpreter.execute(program);
 
-        check(output.str() == "Comments and blank lines work\n",
-              "Ignores comments and blank lines");
+        check(
+            output.str() == "Comments and blank lines work\n",
+            "Ignores comments and blank lines"
+        );
     }
 
-    check(runtimeRejects(
-        "_start:\n"
-        "out message\n"
-        "exit 0\n"),
-        "Rejects unresolved identifiers");
+    // Undefined variables
+    check(
+        rejects(
+            "_start:\n"
+            "out message\n"
+            "exit 0\n"
+        ),
+        "Rejects unresolved identifiers"
+    );
+
+    // Declared variables are not executable yet
+    check(
+        rejects(
+            "_start:\n"
+            "int score, 100\n"
+            "exit 0\n"
+        ),
+        "Rejects variable execution before M10"
+    );
+
+    // Variable output is not executable yet
+    check(
+        rejects(
+            "_start:\n"
+            "str message, \"Hello\"\n"
+            "out message\n"
+            "exit 0\n"
+        ),
+        "Rejects variable output before M10"
+    );
 
     std::cout << "\nAll interpreter tests passed.\n";
+
     return 0;
 }
