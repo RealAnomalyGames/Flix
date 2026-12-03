@@ -8,9 +8,14 @@ namespace flix
     {
         Label,
         Instruction,
+        VariableType,
         Identifier,
         String,
         Integer,
+        Float,
+        Boolean,
+        Nil,
+        Comma,
         Comment,
         Newline,
         EndOfFile
