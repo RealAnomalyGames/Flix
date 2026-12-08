@@ -2,9 +2,68 @@
 #include "flix/interpreter/interpreter.hpp"
 
 #include <ostream>
+#include <unordered_map>
 
 namespace flix
 {
+    namespace
+    {
+        struct RuntimeVariable
+        {
+            VariableType type;
+            OperandType valueType;
+            std::string value;
+        };
+
+        bool valueMatchesType(
+            VariableType type,
+            OperandType valueType
+        )
+        {
+            if (valueType == OperandType::Nil)
+                return true;
+
+            switch (type)
+            {
+                case VariableType::Integer:
+                    return valueType == OperandType::Integer;
+
+                case VariableType::Float:
+                    return valueType == OperandType::Float;
+
+                case VariableType::String:
+                    return valueType == OperandType::String;
+
+                case VariableType::Boolean:
+                    return valueType == OperandType::Boolean;
+            }
+
+            return false;
+        }
+
+        RuntimeVariable makeVariable(
+            VariableType type,
+            OperandType valueType,
+            const std::string& value,
+            int line
+        )
+        {
+            if (!valueMatchesType(type, valueType))
+            {
+                throw RuntimeError(
+                    line,
+                    "Value does not match the declared variable type"
+                );
+            }
+
+            return {
+                type,
+                valueType,
+                valueType == OperandType::Nil ? "" : value
+            };
+        }
+    }
+
     RuntimeError::RuntimeError(
         int line,
         const std::string& message
@@ -30,23 +89,121 @@ namespace flix
 
     int Interpreter::execute(const Program& program)
     {
+        using VariableMap =
+            std::unordered_map<std::string, RuntimeVariable>;
+
+        VariableMap globals;
+        VariableMap locals;
+
+        // Initialize global variables before execution begins.
+        for (const VariableDeclaration& declaration :
+             program.globalVariables)
+        {
+            if (globals.count(declaration.name))
+            {
+                throw RuntimeError(
+                    declaration.line,
+                    "Duplicate global variable '" +
+                    declaration.name + "'"
+                );
+            }
+
+            globals.emplace(
+                declaration.name,
+                makeVariable(
+                    declaration.type,
+                    declaration.valueType,
+                    declaration.value,
+                    declaration.line
+                )
+            );
+        }
+
         for (const Instruction& instruction : program.instructions)
         {
             switch (instruction.type)
             {
-                case InstructionType::Out:
-                case InstructionType::Outln:
+                case InstructionType::Variable:
                 {
-                    if (instruction.operandType == OperandType::Identifier)
+                    RuntimeVariable value = makeVariable(
+                        instruction.variableType,
+                        instruction.operandType,
+                        instruction.argument,
+                        instruction.line
+                    );
+
+                    auto local = locals.find(instruction.variableName);
+                    auto global = globals.find(instruction.variableName);
+
+                    if (local != locals.end())
                     {
-                        throw RuntimeError(
-                            instruction.line,
-                            "Variable output is not implemented yet: '" +
-                            instruction.argument + "'"
+                        if (local->second.type != instruction.variableType)
+                        {
+                            throw RuntimeError(
+                                instruction.line,
+                                "Cannot change the type of variable '" +
+                                instruction.variableName + "'"
+                            );
+                        }
+
+                        local->second = value;
+                    }
+                    else if (global != globals.end())
+                    {
+                        if (global->second.type != instruction.variableType)
+                        {
+                            throw RuntimeError(
+                                instruction.line,
+                                "Cannot change the type of global variable '" +
+                                instruction.variableName + "'"
+                            );
+                        }
+
+                        global->second = value;
+                    }
+                    else
+                    {
+                        locals.emplace(
+                            instruction.variableName,
+                            value
                         );
                     }
 
-                    if (instruction.operandType != OperandType::String)
+                    break;
+                }
+
+                case InstructionType::Out:
+                case InstructionType::Outln:
+                {
+                    if (instruction.operandType == OperandType::String)
+                    {
+                        output_ << instruction.argument;
+                    }
+                    else if (
+                        instruction.operandType == OperandType::Identifier
+                    )
+                    {
+                        auto local = locals.find(instruction.argument);
+                        auto global = globals.find(instruction.argument);
+
+                        if (local != locals.end())
+                        {
+                            output_ << local->second.value;
+                        }
+                        else if (global != globals.end())
+                        {
+                            output_ << global->second.value;
+                        }
+                        else
+                        {
+                            throw RuntimeError(
+                                instruction.line,
+                                "Unknown variable '" +
+                                instruction.argument + "'"
+                            );
+                        }
+                    }
+                    else
                     {
                         throw RuntimeError(
                             instruction.line,
@@ -54,23 +211,10 @@ namespace flix
                         );
                     }
 
-                    output_ << instruction.argument;
-
                     if (instruction.type == InstructionType::Outln)
-                    {
                         output_ << '\n';
-                    }
 
                     break;
-                }
-
-                case InstructionType::Variable:
-                {
-                    throw RuntimeError(
-                        instruction.line,
-                        "Variable execution is not implemented yet: '" +
-                        instruction.variableName + "'"
-                    );
                 }
 
                 case InstructionType::Exit:
