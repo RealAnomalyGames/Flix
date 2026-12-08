@@ -2,7 +2,7 @@
 # Flix Programming Language
 
 <p align="center">
-  <img src="assets/flix-logo.png" alt="Flix Programming Language Logo" width="220">
+  <img src="assets/flix_logo.png" alt="Flix Programming Language Logo" width="220">
 </p>
 
 <p align="center">
