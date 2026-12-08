@@ -151,25 +151,183 @@ int main()
         "Rejects unresolved identifiers"
     );
 
-    // Declared variables are not executable yet
+    // Local integer variable
+    {
+        Program program = parseSource(
+            "_start:\n"
+            "int score, 100\n"
+            "outln score\n"
+            "exit 0\n"
+        );
+
+        std::ostringstream output;
+        Interpreter interpreter(output);
+        interpreter.execute(program);
+
+        check(
+            output.str() == "100\n",
+            "Initializes and prints local integer variables"
+        );
+    }
+
+    // All variable types
+    {
+        Program program = parseSource(
+            "_start:\n"
+            "int score, 100\n"
+            "float speed, 4.5\n"
+            "str player_name, \"Player\"\n"
+            "bool is_ready, true\n"
+            "outln score\n"
+            "outln speed\n"
+            "outln player_name\n"
+            "outln is_ready\n"
+            "exit 0\n"
+        );
+
+        std::ostringstream output;
+        Interpreter interpreter(output);
+        interpreter.execute(program);
+
+        check(
+            output.str() == "100\n4.5\nPlayer\ntrue\n",
+            "Supports int, float, str, and bool variables"
+        );
+    }
+
+    // Variable reassignment
+    {
+        Program program = parseSource(
+            "_start:\n"
+            "int score, 100\n"
+            "int score, 250\n"
+            "outln score\n"
+            "exit 0\n"
+        );
+
+        std::ostringstream output;
+        Interpreter interpreter(output);
+        interpreter.execute(program);
+
+        check(
+            output.str() == "250\n",
+            "Updates existing variables through reassignment"
+        );
+    }
+
+    // Global variables
+    {
+        Program program = parseSource(
+            "_data:\n"
+            "int global_score, 100\n"
+            "str game_name, \"Flix\"\n"
+            "_start:\n"
+            "outln global_score\n"
+            "outln game_name\n"
+            "exit 0\n"
+        );
+
+        std::ostringstream output;
+        Interpreter interpreter(output);
+        interpreter.execute(program);
+
+        check(
+            output.str() == "100\nFlix\n",
+            "Initializes and accesses global variables"
+        );
+    }
+
+    // Global reassignment
+    {
+        Program program = parseSource(
+            "_data:\n"
+            "int global_score, 100\n"
+            "_start:\n"
+            "int global_score, 500\n"
+            "outln global_score\n"
+            "exit 0\n"
+        );
+
+        std::ostringstream output;
+        Interpreter interpreter(output);
+        interpreter.execute(program);
+
+        check(
+            output.str() == "500\n",
+            "Supports global variable reassignment"
+        );
+    }
+
+    // Local and global variables
+    {
+        Program program = parseSource(
+            "_data:\n"
+            "int global_score, 100\n"
+            "_start:\n"
+            "int local_score, 25\n"
+            "outln global_score\n"
+            "outln local_score\n"
+            "exit 0\n"
+        );
+
+        std::ostringstream output;
+        Interpreter interpreter(output);
+        interpreter.execute(program);
+
+        check(
+            output.str() == "100\n25\n",
+            "Keeps global and local variables independently"
+        );
+    }
+
+    // Nil values
+    {
+        Program program = parseSource(
+            "_start:\n"
+            "str empty_name, nil\n"
+            "outln empty_name\n"
+            "exit 0\n"
+        );
+
+        std::ostringstream output;
+        Interpreter interpreter(output);
+        interpreter.execute(program);
+
+        check(
+            output.str() == "\n",
+            "Prints nil variables as empty values"
+        );
+    }
+
+    // Reassign nil
+    {
+        Program program = parseSource(
+            "_start:\n"
+            "str player_name, nil\n"
+            "str player_name, \"Alex\"\n"
+            "outln player_name\n"
+            "exit 0\n"
+        );
+
+        std::ostringstream output;
+        Interpreter interpreter(output);
+        interpreter.execute(program);
+
+        check(
+            output.str() == "Alex\n",
+            "Allows nil variables to receive a value"
+        );
+    }
+
+    // Reject changing a variable's type
     check(
         rejects(
             "_start:\n"
             "int score, 100\n"
+            "str score, \"One hundred\"\n"
             "exit 0\n"
         ),
-        "Rejects variable execution before M10"
-    );
-
-    // Variable output is not executable yet
-    check(
-        rejects(
-            "_start:\n"
-            "str message, \"Hello\"\n"
-            "out message\n"
-            "exit 0\n"
-        ),
-        "Rejects variable output before M10"
+        "Rejects variable type changes"
     );
 
     std::cout << "\nAll interpreter tests passed.\n";
