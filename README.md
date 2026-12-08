@@ -58,8 +58,8 @@ Every Flix program begins execution at `_start:`.
 
 ```flix
 _start:
-outln "Hello, World!"
-exit 0
+    outln "Hello, World!"
+    exit 0
 ```
 
 ### Output
@@ -71,9 +71,9 @@ Flix provides two output instructions:
 
 ```flix
 _start:
-out "Hello "
-outln "World!"
-exit 0
+    out "Hello "
+    outln "World!"
+    exit 0
 ```
 
 ### Variables
@@ -91,15 +91,15 @@ Variables are initialized using their type, name, and value.
 
 ```flix
 _start:
-int score, 100
-float speed, 4.5
-str player_name, "Player"
-bool is_ready, true
+    int score, 100
+    float speed, 4.5
+    str player_name, "Player"
+    bool is_ready, true
 
-outln score
-outln player_name
+    outln score
+    outln player_name
 
-exit 0
+    exit 0
 ```
 
 ### Global Variables
@@ -108,14 +108,14 @@ Global variables are declared inside the optional `_data:` section, which must a
 
 ```flix
 _data:
-int global_score, 100
-str game_name, "Flix"
+    int global_score, 100
+    str game_name, "Flix"
 
 _start:
-outln game_name
-outln global_score
+    outln game_name
+    outln global_score
 
-exit 0
+    exit 0
 ```
 
 Global variables can be accessed and reassigned throughout the program.
@@ -126,11 +126,11 @@ Variables declared inside `_start:` are local variables.
 
 ```flix
 _start:
-int local_score, 50
+    int local_score, 50
 
-outln local_score
+    outln local_score
 
-exit 0
+    exit 0
 ```
 
 ### Variable Assignment
@@ -139,12 +139,12 @@ Variables can be reassigned by declaring their type and name again with a new va
 
 ```flix
 _start:
-int score, 100
-int score, 250
+    int score, 100
+    int score, 250
 
-outln score
+    outln score
 
-exit 0
+    exit 0
 ```
 
 The variable retains its original type when reassigned.
@@ -155,11 +155,11 @@ The `nil` keyword represents an empty value.
 
 ```flix
 _start:
-str player_name, nil
+    str player_name, nil
 
-outln player_name
+    outln player_name
 
-exit 0
+    exit 0
 ```
 
 ## Exit Statuses
@@ -177,8 +177,8 @@ Comments begin with a semicolon (`;`).
 ; This is a comment
 
 _start:
-outln "Hello!"
-exit 0
+    outln "Hello!"
+    exit 0
 ```
 
 ## Requirements
